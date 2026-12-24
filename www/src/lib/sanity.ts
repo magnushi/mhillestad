@@ -81,6 +81,25 @@ export interface Entry {
 
 export type BookCategory = 'fiction' | 'nonfiction';
 
+export type LibrarySection = 'history' | 'science' | 'business' | 'biographies' | 'fiction';
+
+/** A curated book in the Hillestad Andersen Brothers Library (/uncles-library). */
+export interface LibraryBook {
+  _id: string;
+  title: string;
+  subtitle?: string;
+  author: string;
+  section: LibrarySection;
+  giftYear?: number;
+  publishedYear?: string;
+  pages?: number;
+  description: string;
+  whyWorthReading: string;
+  url?: string;
+  spineColor?: string;
+  order?: number;
+}
+
 /**
  * A book on the reading list, printed by the `books` command.
  *
@@ -180,6 +199,7 @@ export interface SiteContent {
   /** The posts written here, with their bodies, for their own routes. */
   posts: BlogPost[];
   books: Book[];
+  libraryBooks: LibraryBook[];
   podcasts: Podcast[];
 }
 
@@ -218,7 +238,12 @@ const QUERY = `{
     },
   "podcasts": *[_type == "podcast" && defined(title)] | order(title asc){
     title, host, url, note
-  }
+  },
+  "libraryBooks": *[_type == "libraryBook" && defined(title) && defined(author)]
+    | order(coalesce(order, 9999) asc, giftYear desc, title asc){
+      _id, title, subtitle, author, section, giftYear, publishedYear, pages,
+      description, whyWorthReading, url, spineColor, order
+    }
 }`;
 
 /**
@@ -277,5 +302,6 @@ export async function getSiteContent(
     posts,
     books: (result?.books ?? []).filter((b) => b?.title && b?.author),
     podcasts: (result?.podcasts ?? []).filter((p) => p?.title),
+    libraryBooks: (result?.libraryBooks ?? []).filter((b) => b?.title && b?.author),
   };
 }

@@ -15,6 +15,7 @@ import { investment } from './investment';
 import { investmentGroup } from './investmentGroup';
 import { investmentTable } from './investmentTable';
 import { landingPage } from './landingPage';
+import { libraryBook } from './libraryBook';
 import { podcast } from './podcast';
 import { podcastList } from './podcastList';
 import { runCommand } from './runCommand';
@@ -30,6 +31,7 @@ export const schemaTypes = [
   blogPost,
   entry,
   book,
+  libraryBook,
   podcast,
   investment,
   siteSettings,

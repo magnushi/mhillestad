@@ -1,0 +1,10 @@
+---
+import UnclesLibrary from '../components/UnclesLibrary.astro';
+import { getSiteContent } from '../lib/sanity';
+
+export const prerender = true;
+
+const { libraryBooks } = await getSiteContent();
+---
+
+<UnclesLibrary books={libraryBooks} />
