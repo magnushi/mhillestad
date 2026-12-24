@@ -1,0 +1,626 @@
+---
+import type { LibraryBook } from '../lib/sanity';
+import DraftBanner from './DraftBanner.astro';
+import '../styles/uncles-library.css';
+
+interface Props {
+  books: LibraryBook[];
+  preview?: boolean;
+}
+
+const { books, preview = false } = Astro.props;
+
+const SECTIONS = [
+  {
+    id: 'history',
+    label: 'History',
+    blurb: 'How nations, strategy, money, and ideas actually change over centuries.',
+    defaultColor: '#7a3524',
+  },
+  {
+    id: 'science',
+    label: 'Science and Life',
+    blurb: 'How the universe works — and how habits and clear thinking shape a good life.',
+    defaultColor: '#1d646b',
+  },
+  {
+    id: 'business',
+    label: 'Business & Finance',
+    blurb: 'How value is built, how markets behave, and how decisions work in the real world.',
+    defaultColor: '#555926',
+  },
+  {
+    id: 'biographies',
+    label: 'Biographies',
+    blurb: 'Real lives, craft, and what it actually takes to perform at the highest level.',
+    defaultColor: '#2d4a6e',
+  },
+  {
+    id: 'fiction',
+    label: 'Fiction',
+    blurb: 'Stories that stretch your imagination and stay with you for decades.',
+    defaultColor: '#6d3d64',
+  },
+] as const;
+
+const defaultColorBySection: Record<string, string> = Object.fromEntries(
+  SECTIONS.map((s) => [s.id, s.defaultColor]),
+);
+
+// Derive deterministic spine dimensions from page count so new books added in
+// Sanity look natural on the shelf without requiring manual pixel values.
+function spineHeightFor(pages?: number): number {
+  if (!pages) return 160;
+  return Math.max(136, Math.min(182, Math.round(132 + (pages / 650) * 48)));
+}
+
+function spineWidthFor(pages?: number): number {
+  if (!pages) return 42;
+  return Math.max(34, Math.min(54, Math.round(32 + (pages / 650) * 20)));
+}
+
+const normalizedBooks = books.map((b) => ({
+  id: b._id,
+  section: b.section,
+  giftYear: b.giftYear ?? null,
+  giftTag: b.giftYear ? `Gift ${b.giftYear}` : '',
+  title: b.title,
+  subtitle: b.subtitle ?? '',
+  author: b.author,
+  year: b.publishedYear ?? '',
+  pages: b.pages ?? null,
+  url: b.url ?? '',
+  spineColor: b.spineColor || defaultColorBySection[b.section] || '#555926',
+  spineHeight: spineHeightFor(b.pages),
+  spineWidth: spineWidthFor(b.pages),
+  description: b.description,
+  whyWorthReading: b.whyWorthReading,
+}));
+
+const giftYears = Array.from(
+  new Set(normalizedBooks.map((b) => b.giftYear).filter((y): y is number => typeof y === 'number')),
+).sort((a, b) => b - a);
+
+const totalCount = normalizedBooks.length;
+const countsBySection: Record<string, number> = { all: totalCount };
+for (const s of SECTIONS) {
+  countsBySection[s.id] = normalizedBooks.filter((b) => b.section === s.id).length;
+}
+
+const payloadJson = JSON.stringify({
+  sections: SECTIONS,
+  books: normalizedBooks,
+}).replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hillestad Andersen Brothers Library — mhillestad.com</title>
+    <meta
+      name="description"
+      content="A curated shelf of books gifted by Uncle Magnus across History, Science and Life, Business & Finance, Biographies, and Fiction."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    {preview && <DraftBanner />}
+    <div class="page-frame">
+      <nav class="topbar" aria-label="Site breadcrumb">
+        <div class="crumb">
+          <span class="prompt">~/</span>
+          <a href={preview ? '/preview' : '/'} class="crumb-link">mhillestad.com</a>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-current">uncles-library</span>
+        </div>
+        <div class="topbar-meta">
+          <span class="prototype-pill">
+            {totalCount} {totalCount === 1 ? 'Book' : 'Books'}
+          </span>
+        </div>
+      </nav>
+
+      <header class="hero" id="top">
+        <div class="hero-exlibris">EX LIBRIS · UNCLE MAGNUS</div>
+        <h1>Hillestad Andersen Brothers Library</h1>
+        <p class="hero-intro">
+          A growing shelf of books gifted over the years — how societies rise, how science and life
+          work, how money and companies actually behave, the lives of extraordinary people, and
+          stories worth carrying with you. Pick any spine that catches your eye. Every book has a
+          short note from me on why it earned a spot here.
+        </p>
+
+        <div class="hero-actions">
+          <button type="button" class="btn-primary" id="surprise-btn">
+            <span aria-hidden="true">✦</span> Pick a book for me
+          </button>
+          <span class="book-tally" id="book-tally">
+            {totalCount} {totalCount === 1 ? 'book' : 'books'} · {SECTIONS.length} sections
+          </span>
+        </div>
+      </header>
+
+      <section class="shelf-stage" aria-label="Interactive bookshelf">
+        <div class="shelf-header">
+          <span class="shelf-label">Browse the shelf — click a spine to pull it out</span>
+          <span class="shelf-legend">
+            <span class="dot dot-history"></span>History
+            <span class="dot dot-science"></span>Science &amp; Life
+            <span class="dot dot-business"></span>Business &amp; Finance
+            <span class="dot dot-biographies"></span>Biographies
+            <span class="dot dot-fiction"></span>Fiction
+          </span>
+        </div>
+        <div class="bookshelf" id="bookshelf" role="list"></div>
+        <div class="shelf-plank" aria-hidden="true"></div>
+      </section>
+
+      <section class="controls" aria-label="Filter and search library">
+        <div class="filter-pills" id="filter-pills" role="tablist" aria-label="Library sections">
+          <button type="button" class="pill active" data-section="all" role="tab" aria-selected="true">
+            All <span class="pill-count" data-count="all">{countsBySection.all}</span>
+          </button>
+          {SECTIONS.map((s) => (
+            <button
+              type="button"
+              class="pill"
+              data-section={s.id}
+              role="tab"
+              aria-selected="false"
+            >
+              <span class={`dot dot-${s.id}`}></span> {s.label}{' '}
+              <span class="pill-count" data-count={s.id}>{countsBySection[s.id]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div class="controls-bar-row">
+          {giftYears.length > 0 && (
+            <div class="year-switch" id="year-switch" role="group" aria-label="Filter by gift year">
+              <span class="year-switch-label">Gift year</span>
+              <button type="button" class="year-btn active" data-year="all" aria-pressed="true">
+                All
+              </button>
+              {giftYears.map((yr) => (
+                <button
+                  type="button"
+                  class="year-btn"
+                  data-year={String(yr)}
+                  aria-pressed="false"
+                >
+                  {yr}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div class="controls-right">
+            <label class="search-wrap">
+              <span class="sr-only">Search books</span>
+              <input
+                type="search"
+                id="search-input"
+                placeholder="Search title, author, gift year…"
+                autocomplete="off"
+              />
+            </label>
+            <div class="view-toggle" role="group" aria-label="Layout view">
+              <button type="button" class="view-btn active" data-view="cards" aria-pressed="true">
+                Cards
+              </button>
+              <button type="button" class="view-btn" data-view="list" aria-pressed="false">
+                Index
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main id="catalog" class="catalog" aria-live="polite"></main>
+
+      <footer class="site-footer">
+        <p>
+          <strong>Curated by Uncle Magnus.</strong> Read at your own pace — and if one of these
+          sparks a question or you disagree with it, text me. That's the whole point.
+        </p>
+      </footer>
+    </div>
+
+    <div class="modal-backdrop" id="book-modal" hidden>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button type="button" class="modal-close" id="modal-close" aria-label="Close book details">
+          ✕
+        </button>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-nav">
+          <button type="button" class="nav-btn" id="modal-prev">← Previous book</button>
+          <span class="modal-pos" id="modal-pos"></span>
+          <button type="button" class="nav-btn" id="modal-next">Next book →</button>
+        </div>
+      </div>
+    </div>
+
+    <script id="library-data" type="application/json" set:html={payloadJson} />
+    <script is:inline>
+      (() => {
+        const dataEl = document.getElementById('library-data');
+        if (!dataEl) return;
+        const { sections: SECTIONS, books: BOOKS } = JSON.parse(dataEl.textContent || '{}');
+
+        const state = {
+          section: 'all',
+          year: 'all',
+          query: '',
+          view: 'cards',
+          openBookId: null,
+        };
+
+        const shelfEl = document.getElementById('bookshelf');
+        const catalogEl = document.getElementById('catalog');
+        const tallyEl = document.getElementById('book-tally');
+        const searchInput = document.getElementById('search-input');
+        const yearSwitch = document.getElementById('year-switch');
+        const modalBackdrop = document.getElementById('book-modal');
+        const modalBody = document.getElementById('modal-body');
+        const modalPos = document.getElementById('modal-pos');
+        const modalPrev = document.getElementById('modal-prev');
+        const modalNext = document.getElementById('modal-next');
+        const modalClose = document.getElementById('modal-close');
+        const surpriseBtn = document.getElementById('surprise-btn');
+
+        const sectionMap = Object.fromEntries(SECTIONS.map((s) => [s.id, s]));
+
+        function esc(str) {
+          return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        function updateCounts() {
+          const yearPool =
+            state.year === 'all' ? BOOKS : BOOKS.filter((b) => String(b.giftYear) === state.year);
+          const counts = { all: yearPool.length };
+          SECTIONS.forEach((s) => {
+            counts[s.id] = yearPool.filter((b) => b.section === s.id).length;
+          });
+          document.querySelectorAll('[data-count]').forEach((el) => {
+            const k = el.dataset.count;
+            if (k in counts) el.textContent = String(counts[k]);
+          });
+        }
+
+        function getFilteredBooks() {
+          const q = state.query.trim().toLowerCase();
+          return BOOKS.filter((b) => {
+            if (state.section !== 'all' && b.section !== state.section) return false;
+            if (state.year !== 'all' && String(b.giftYear) !== state.year) return false;
+            if (!q) return true;
+            const secLabel = sectionMap[b.section]?.label ?? '';
+            const hay = `${b.title} ${b.subtitle} ${b.author} ${b.giftTag} ${b.description} ${b.whyWorthReading} ${secLabel}`.toLowerCase();
+            return hay.includes(q);
+          });
+        }
+
+        function renderShelf(filteredIds) {
+          shelfEl.innerHTML = BOOKS.map((b) => {
+            const dimmed = !filteredIds.has(b.id);
+            const shortAuthor = b.author.split(' ').slice(-1)[0].toUpperCase().slice(0, 4);
+            const yearMark = b.giftYear ? String(b.giftYear) : '';
+            return `
+              <button
+                type="button"
+                class="spine ${dimmed ? 'dimmed' : ''}"
+                data-book-id="${esc(b.id)}"
+                style="background:${esc(b.spineColor)}; height:${b.spineHeight}px; width:${b.spineWidth}px;"
+                title="${esc(b.title)} — ${esc(b.author)}${b.giftTag ? ` (${esc(b.giftTag)})` : ''}"
+                aria-label="Open ${esc(b.title)} by ${esc(b.author)}"
+              >
+                <span class="spine-mark">${esc(shortAuthor)}</span>
+                <span class="spine-title">${esc(b.title)}</span>
+                <span class="spine-mark">${esc(yearMark)}</span>
+              </button>
+            `;
+          }).join('');
+        }
+
+        function renderBookCard(b) {
+          const sec = sectionMap[b.section] || { label: b.section };
+          const metaLine = [b.author, b.year].filter(Boolean).join(' · ');
+          return `
+            <article class="book-card" data-book-id="${esc(b.id)}" tabindex="0" role="button" aria-label="Read Uncle Magnus's note on ${esc(b.title)}">
+              <div class="book-card-top">
+                <div class="mini-cover" style="background:${esc(b.spineColor)};" aria-hidden="true">
+                  <span class="mini-cover-tag">${esc(sec.label.split(' ')[0])}</span>
+                  <span class="mini-cover-title">${esc(b.title)}</span>
+                  <span class="mini-cover-tag">${esc(b.giftTag || b.year)}</span>
+                </div>
+                <div class="book-meta">
+                  <div class="badge-row">
+                    <span class="section-badge badge-${esc(b.section)}">
+                      <span class="dot dot-${esc(b.section)}" style="margin:0;"></span>${esc(sec.label)}
+                    </span>
+                    ${b.giftTag ? `<span class="gift-badge">${esc(b.giftTag)}</span>` : ''}
+                  </div>
+                  <h3 class="book-title">${esc(b.title)}</h3>
+                  <p class="book-author">${esc(metaLine)}</p>
+                </div>
+              </div>
+
+              <p class="book-desc">${esc(b.description)}</p>
+
+              <div class="magnus-note note-${esc(b.section)}">
+                <div class="magnus-note-label">Why Uncle Magnus picked this</div>
+                <p class="magnus-note-text">“${esc(b.whyWorthReading)}”</p>
+              </div>
+
+              <div class="book-card-footer">
+                <span>${b.pages ? `~${b.pages} pages` : ''}</span>
+                <span class="open-cue">Open bookplate →</span>
+              </div>
+            </article>
+          `;
+        }
+
+        function renderBookRow(b) {
+          const sec = sectionMap[b.section] || { label: b.section };
+          const metaLine = [b.author, b.year, b.pages ? `~${b.pages} pp.` : '']
+            .filter(Boolean)
+            .join(' · ');
+          return `
+            <article class="book-row" data-book-id="${esc(b.id)}" tabindex="0" role="button">
+              <div class="book-row-main">
+                <div class="badge-row">
+                  <span class="section-badge badge-${esc(b.section)}">${esc(sec.label)}</span>
+                  ${b.giftTag ? `<span class="gift-badge">${esc(b.giftTag)}</span>` : ''}
+                </div>
+                <h3>${esc(b.title)}</h3>
+                <div class="book-row-author">${esc(metaLine)}</div>
+              </div>
+              <div>
+                <p class="book-row-desc">${esc(b.description)}</p>
+                <p class="book-row-note"><strong>Uncle Magnus:</strong> “${esc(b.whyWorthReading)}”</p>
+              </div>
+              <div class="open-cue">Read →</div>
+            </article>
+          `;
+        }
+
+        function renderCatalog() {
+          updateCounts();
+          const filtered = getFilteredBooks();
+          const filteredIds = new Set(filtered.map((b) => b.id));
+          renderShelf(filteredIds);
+
+          const visibleSections =
+            state.section === 'all' ? SECTIONS : SECTIONS.filter((s) => s.id === state.section);
+
+          const parts = [`${filtered.length} ${filtered.length === 1 ? 'book' : 'books'}`];
+          parts.push(
+            state.section === 'all'
+              ? `${SECTIONS.length} sections`
+              : sectionMap[state.section]?.label || state.section,
+          );
+          if (state.year !== 'all') parts.push(`Gift ${state.year}`);
+          tallyEl.textContent = parts.join(' · ');
+
+          if (filtered.length === 0) {
+            if (state.section === 'fiction' && !state.query.trim() && state.year === 'all') {
+              catalogEl.innerHTML = `
+                <div class="empty-state">
+                  <p><strong>No fiction picks on the shelf yet.</strong></p>
+                  <p>More books will be added here soon.</p>
+                </div>
+              `;
+              return;
+            }
+            catalogEl.innerHTML = `
+              <div class="empty-state">
+                <p>No books match the current filters.</p>
+                <button type="button" class="nav-btn" id="clear-search-btn">Reset filters</button>
+              </div>
+            `;
+            document.getElementById('clear-search-btn')?.addEventListener('click', () => {
+              state.query = '';
+              state.section = 'all';
+              state.year = 'all';
+              searchInput.value = '';
+              syncPills();
+              syncYears();
+              renderCatalog();
+            });
+            return;
+          }
+
+          catalogEl.innerHTML = visibleSections
+            .map((sec) => {
+              const items = filtered.filter((b) => b.section === sec.id);
+              if (!items.length) return '';
+              const body =
+                state.view === 'cards'
+                  ? `<div class="book-grid">${items.map(renderBookCard).join('')}</div>`
+                  : `<div class="book-list">${items.map(renderBookRow).join('')}</div>`;
+              return `
+                <section class="section-group" aria-labelledby="sec-${esc(sec.id)}">
+                  <div class="section-head">
+                    <div class="section-head-left">
+                      <h2 class="section-title" id="sec-${esc(sec.id)}">${esc(sec.label)}</h2>
+                      <span class="section-blurb">${esc(sec.blurb)}</span>
+                    </div>
+                    <span class="section-count">${items.length} ${items.length === 1 ? 'book' : 'books'}</span>
+                  </div>
+                  ${body}
+                </section>
+              `;
+            })
+            .join('');
+        }
+
+        function syncPills() {
+          document.querySelectorAll('#filter-pills .pill').forEach((btn) => {
+            const active = btn.dataset.section === state.section;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+          });
+        }
+
+        function syncYears() {
+          document.querySelectorAll('#year-switch .year-btn').forEach((btn) => {
+            const active = btn.dataset.year === state.year;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+          });
+        }
+
+        function openBookModal(bookId) {
+          const list = getFilteredBooks();
+          const pool = list.some((b) => b.id === bookId) ? list : BOOKS;
+          const idx = pool.findIndex((b) => b.id === bookId);
+          if (idx === -1) return;
+
+          const b = pool[idx];
+          const sec = sectionMap[b.section] || { label: b.section };
+          state.openBookId = b.id;
+
+          const facts = [
+            b.author,
+            b.year ? `Published ${b.year}` : '',
+            b.pages ? `~${b.pages} pages` : '',
+          ]
+            .filter(Boolean)
+            .map((f) => `<span>${esc(f)}</span>`)
+            .join('<span>·</span>');
+
+          modalBody.innerHTML = `
+            <div class="modal-top">
+              <div class="modal-cover" style="background:${esc(b.spineColor)};" aria-hidden="true">
+                <span class="mini-cover-tag">${esc(sec.label)}</span>
+                <span class="modal-cover-title">${esc(b.title)}</span>
+                <span class="modal-cover-author">${esc(b.giftTag || b.author)}</span>
+              </div>
+              <div class="modal-heading">
+                <div class="badge-row">
+                  <span class="section-badge badge-${esc(b.section)}">
+                    <span class="dot dot-${esc(b.section)}" style="margin:0;"></span>${esc(sec.label)}
+                  </span>
+                  ${b.giftTag ? `<span class="gift-badge">${esc(b.giftTag)}</span>` : ''}
+                </div>
+                <h2 id="modal-title">${esc(b.title)}</h2>
+                ${b.subtitle ? `<p class="modal-sub">${esc(b.subtitle)}</p>` : ''}
+                <div class="modal-facts">${facts}</div>
+              </div>
+            </div>
+
+            <div class="modal-section-label">What it’s about</div>
+            <p class="modal-desc">${esc(b.description)}</p>
+
+            <div class="modal-letter note-${esc(b.section)}">
+              <div class="magnus-note-label">A note from Uncle Magnus</div>
+              <p>“${esc(b.whyWorthReading)}”</p>
+              <div class="modal-sig">— Uncle Magnus${b.giftTag ? ` · ${esc(b.giftTag)}` : ''}</div>
+            </div>
+            ${
+              b.url
+                ? `<p style="margin-top:14px;font-size:14px;"><a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--ink);text-decoration:underline;">View book online ↗</a></p>`
+                : ''
+            }
+          `;
+
+          modalPos.textContent = `${idx + 1} / ${pool.length}`;
+          modalPrev.onclick = () => openBookModal(pool[(idx - 1 + pool.length) % pool.length].id);
+          modalNext.onclick = () => openBookModal(pool[(idx + 1) % pool.length].id);
+
+          modalBackdrop.hidden = false;
+          modalClose.focus();
+        }
+
+        function closeModal() {
+          modalBackdrop.hidden = true;
+          state.openBookId = null;
+        }
+
+        document.getElementById('filter-pills')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn) return;
+          state.section = btn.dataset.section;
+          syncPills();
+          renderCatalog();
+        });
+
+        yearSwitch?.addEventListener('click', (e) => {
+          const btn = e.target.closest('.year-btn');
+          if (!btn) return;
+          state.year = btn.dataset.year;
+          syncYears();
+          renderCatalog();
+        });
+
+        searchInput?.addEventListener('input', () => {
+          state.query = searchInput.value;
+          renderCatalog();
+        });
+
+        document.querySelectorAll('.view-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.view = btn.dataset.view;
+            document.querySelectorAll('.view-btn').forEach((b) => {
+              const active = b.dataset.view === state.view;
+              b.classList.toggle('active', active);
+              b.setAttribute('aria-pressed', String(active));
+            });
+            renderCatalog();
+          });
+        });
+
+        shelfEl?.addEventListener('click', (e) => {
+          const spine = e.target.closest('[data-book-id]');
+          if (spine) openBookModal(spine.dataset.bookId);
+        });
+
+        catalogEl?.addEventListener('click', (e) => {
+          const item = e.target.closest('[data-book-id]');
+          if (item) openBookModal(item.dataset.bookId);
+        });
+
+        catalogEl?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            const item = e.target.closest('[data-book-id]');
+            if (item) {
+              e.preventDefault();
+              openBookModal(item.dataset.bookId);
+            }
+          }
+        });
+
+        surpriseBtn?.addEventListener('click', () => {
+          const pool = getFilteredBooks();
+          if (!pool.length) return;
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          openBookModal(pick.id);
+        });
+
+        modalClose?.addEventListener('click', closeModal);
+        modalBackdrop?.addEventListener('click', (e) => {
+          if (e.target === modalBackdrop) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (modalBackdrop.hidden) return;
+          if (e.key === 'Escape') closeModal();
+          if (e.key === 'ArrowLeft') modalPrev.click();
+          if (e.key === 'ArrowRight') modalNext.click();
+        });
+
+        renderCatalog();
+      })();
+    </script>
+  </body>
+</html>

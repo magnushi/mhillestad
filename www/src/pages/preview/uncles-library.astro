@@ -1,0 +1,16 @@
+---
+import UnclesLibrary from '../../components/UnclesLibrary.astro';
+import { getSiteContent } from '../../lib/sanity';
+import { isDraftMode, readToken } from '../../lib/preview';
+
+export const prerender = false;
+
+const token = readToken();
+if (!isDraftMode(Astro.request) || !token) {
+  return Astro.redirect('/uncles-library', 307);
+}
+
+const { libraryBooks } = await getSiteContent({ perspective: 'drafts', token });
+---
+
+<UnclesLibrary books={libraryBooks} preview />

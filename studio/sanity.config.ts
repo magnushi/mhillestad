@@ -44,6 +44,12 @@ const locations = {
     message: 'Appears in the `books` reading list in the terminal.',
     tone: 'caution',
   }),
+  libraryBook: defineLocations({
+    select: { title: 'title' },
+    resolve: (doc) => ({
+      locations: [{ title: doc?.title ? `Uncle's Library — ${doc.title}` : "Uncle's Library", href: '/uncles-library' }],
+    }),
+  }),
   entry: defineLocations({
     message: 'Appears in the `blog` listing in the terminal, ordered by date.',
     tone: 'caution',
@@ -146,6 +152,19 @@ export default defineConfig([
                   ])
                   .apiVersion('2021-06-07'),
               ),
+            S.listItem()
+              .title("Uncle's Library")
+              .id('libraryBooks')
+              .child(
+                S.documentList()
+                  .title("Uncle's Library")
+                  .filter('_type == "libraryBook"')
+                  .defaultOrdering([
+                    { field: 'giftYear', direction: 'desc' },
+                    { field: 'title', direction: 'asc' },
+                  ])
+                  .apiVersion('2021-06-07'),
+              ),
             S.documentTypeListItem('investment').title('Investments'),
             S.divider(),
             S.documentTypeListItem('source').title('Sources'),
@@ -168,6 +187,7 @@ export default defineConfig([
                   'blogPost',
                   'entry',
                   'book',
+                  'libraryBook',
                   'podcast',
                   'investment',
                   'source',
