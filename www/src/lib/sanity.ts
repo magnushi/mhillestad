@@ -305,3 +305,27 @@ export async function getSiteContent(
     libraryBooks: (result?.libraryBooks ?? []).filter((b) => b?.title && b?.author),
   };
 }
+
+const LIBRARY_BOOKS_QUERY = `*[_type == "libraryBook" && defined(title) && defined(author)]
+  | order(coalesce(order, 9999) asc, giftYear desc, title asc){
+    _id, title, subtitle, author, section, giftYear, publishedYear, pages,
+    description, whyWorthReading, url, spineColor, order
+  }`;
+
+/**
+ * Fetch just the books for /uncles-library. Used by the SSR route so it doesn't
+ * pull the rest of the site's content on every cache revalidation.
+ */
+export async function getLibraryBooks(): Promise<LibraryBook[]> {
+  const params = new URLSearchParams({ query: LIBRARY_BOOKS_QUERY });
+  const url =
+    `https://${PROJECT_ID}.api.sanity.io/${API_VERSION}/data/query/${DATASET}` +
+    `?${params.toString()}`;
+
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Sanity libraryBooks query failed (${res.status}).`);
+  }
+  const { result } = (await res.json()) as { result: LibraryBook[] };
+  return (result ?? []).filter((b) => b?.title && b?.author);
+}

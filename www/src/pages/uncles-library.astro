@@ -1,10 +1,18 @@
 ---
 import UnclesLibrary from '../components/UnclesLibrary.astro';
-import { getSiteContent } from '../lib/sanity';
+import { getLibraryBooks } from '../lib/sanity';
 
-export const prerender = true;
+export const prerender = false;
 
-const { libraryBooks } = await getSiteContent();
+const libraryBooks = await getLibraryBooks();
+
+// Serve fast from Netlify's edge CDN while picking up Sanity edits within ~60s
+// without needing a full site rebuild.
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+Astro.response.headers.set(
+  'Netlify-CDN-Cache-Control',
+  'public, durable, s-maxage=60, stale-while-revalidate=300',
+);
 ---
 
 <UnclesLibrary books={libraryBooks} />
